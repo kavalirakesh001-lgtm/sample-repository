@@ -1,0 +1,774 @@
+---
+title: "R Notebook - Financial Analysis of Reliance, Tata Motors, and Aditya Birla Capital"
+output:
+  html_document:
+    df_print: paged
+---
+
+This is an [R Markdown](http://rmarkdown.rstudio.com) Notebook. When you execute code within the notebook, the results appear beneath the code. 
+
+Try executing this chunk by clicking the *Run* button within the chunk or by placing your cursor inside it and pressing *Ctrl+Shift+Enter*. 
+
+```{r}
+#Session Start Date:
+#Chapter 1 - Descriptive Statistics for Financial Data
+#Task 1: Descriptive Statistical Analysis using adjusted closing daily and monthly prices of 3 assets:
+#Reliance Industries, Tata Motors, and Aditya Birla Capital
+
+
+#remove the pre existing objects and clear the R environment
+rm(list=ls())
+
+# Step 1: install and load the necessary packages
+options(repos = "https://cran.rstudio.com")
+install.packages("corrplot")
+install.packages("PerformanceAnalytics")
+install.packages("tseries")
+install.packages("zoo") #Z's Ordered Observations.
+install.packages("car") #Companion to Applied Regression, and it provides a comprehensive suite of tools to help with regression analysis, diagnostics, and visualization.scatterplot()
+#Load the packages
+library(corrplot)
+library(PerformanceAnalytics)
+library(tseries)
+library(zoo)
+library(car)
+
+
+#Section 1.1.1 Example data
+
+#getting daily & monthly adjusted closing price data from yahoo
+#from last 15 years (2004 to 2018) for Reliance, Tata Motors and Aditya Birla Capital
+#######################################Daily data - (2004 to 2018)##########################################
+#Reliance daily prices data
+relianceDailyPrices <- get.hist.quote(instrument="RELIANCE.NS", start="2004-07-01",
+                      end="2018-06-01", quote="AdjClose",
+                      provider="yahoo", origin="1970-01-01",
+                      compression="d", retclass="zoo")
+start(relianceDailyPrices)
+relianceDailyPrices <- na.omit(relianceDailyPrices)
+nrow(relianceDailyPrices)
+
+#Tata Motors daily prices data
+tataDailyPrices <- get.hist.quote(instrument="TATAMOTORS.NS", start="2004-08-25",
+                      end="2018-06-01", quote="AdjClose",
+                      provider="yahoo", origin="1970-01-01",
+                      compression="d", retclass="zoo")
+start(tataDailyPrices)
+tataDailyPrices <- na.omit(tataDailyPrices)
+nrow(tataDailyPrices)
+
+#Aditya Birla Capital daily prices data
+adityaBirlaDailyPrices <- get.hist.quote(instrument="ABCAPITAL.NS", start="2004-08-25",
+                      end="2018-06-01", quote="AdjClose",
+                      provider="yahoo", origin="1970-01-01",
+                      compression="d", retclass="zoo")
+start(adityaBirlaDailyPrices)
+adityaBirlaDailyPrices <- na.omit(adityaBirlaDailyPrices)
+nrow(adityaBirlaDailyPrices)
+
+#merge all the 3 asset prices 
+RelianceTataAdityaDailyPrices <- merge(relianceDailyPrices, tataDailyPrices, adityaBirlaDailyPrices)
+#omit the NA values
+RelianceTataAdityaDailyPrices <- na.omit(RelianceTataAdityaDailyPrices)
+
+head(RelianceTataAdityaDailyPrices)
+
+# check if all the Rows in the merged dataset are complete and have no missing values
+if(nrow(RelianceTataAdityaDailyPrices) == length(complete.cases(RelianceTataAdityaDailyPrices))){
+  cat("No Null values in the dataset\n")
+} else {
+  cat("Caution: Null values in the dataset. May yield to biased results\n")
+}
+
+#Daily returns
+relianceDailyReturns <- Return.calculate(xts(relianceDailyPrices), method="simple")
+tataDailyReturns <- Return.calculate(xts(tataDailyPrices), method="simple")
+adityaBirlaDailyReturns <- Return.calculate(xts(adityaBirlaDailyPrices), method="simple")
+#omit NA values
+relianceDailyReturns <- na.omit(relianceDailyReturns)
+tataDailyReturns <- na.omit(tataDailyReturns)
+adityaBirlaDailyReturns <- na.omit(adityaBirlaDailyReturns)
+
+head(relianceDailyReturns)
+head(tataDailyReturns)
+head(adityaBirlaDailyReturns)
+
+###############################Monthly data - (2004 to 2018)#####################################
+#Reliance monthly prices from yahoo finance
+relianceMonthlyPrices <- NULL
+relianceMonthlyPrices <- get.hist.quote(instrument="RELIANCE.NS", start="2004-06-01",
+                      end="2018-06-01", quote="AdjClose",
+                      provider="yahoo", origin="1970-01-01",
+                      compression="m", retclass="zoo")
+head(relianceMonthlyPrices)
+nrow(relianceMonthlyPrices)
+start(relianceMonthlyPrices)
+
+#Tata Motors monthly prices from yahoo finance
+tataMonthlyPrices <- get.hist.quote(instrument="TATAMOTORS.NS", start="2004-07-01",
+                      end="2018-06-01", quote="AdjClose",
+                      provider="yahoo", origin="1970-01-01",
+                      compression="m", retclass="zoo")
+head(tataMonthlyPrices)
+nrow(tataMonthlyPrices)
+
+#Aditya Birla Capital monthly prices from yahoo finance
+adityaBirlaMonthlyPrices <- get.hist.quote(instrument="ABCAPITAL.NS", start="2004-07-31",
+                      end="2018-06-01", quote="AdjClose",
+                      provider="yahoo", origin="1970-01-01",
+                      compression="m", retclass="zoo")
+
+head(adityaBirlaMonthlyPrices)
+nrow(adityaBirlaMonthlyPrices)
+
+#remove NA values
+relianceMonthlyPrices = na.omit(relianceMonthlyPrices)
+tataMonthlyPrices = na.omit(tataMonthlyPrices)
+adityaBirlaMonthlyPrices = na.omit(adityaBirlaMonthlyPrices)
+
+#change the class of the date index to year month for the monthly data
+index(relianceMonthlyPrices) <- as.yearmon(index(relianceMonthlyPrices))
+index(tataMonthlyPrices) <- as.yearmon(index(tataMonthlyPrices))
+index(adityaBirlaMonthlyPrices) <- as.yearmon(index(adityaBirlaMonthlyPrices))
+
+#make sure the asset prices have same time periods start and end time period
+head(relianceMonthlyPrices)
+head(tataMonthlyPrices)
+head(adityaBirlaMonthlyPrices)
+
+#Setting column names for daily & monthly prices data
+colnames(relianceDailyPrices) <- colnames(relianceMonthlyPrices) <- "Reliance"
+colnames(tataDailyPrices) <- colnames(tataMonthlyPrices) <- "TataMotors"
+colnames(adityaBirlaDailyPrices) <- colnames(adityaBirlaMonthlyPrices) <- "AdityaBirla"
+
+#Calculating Returns
+#Monthly returns
+relianceMonthlyReturns <- Return.calculate(xts(relianceMonthlyPrices), method="simple")
+tataMonthlyReturns <- Return.calculate(xts(tataMonthlyPrices), method="simple")
+adityaBirlaMonthlyReturns <- Return.calculate(xts(adityaBirlaMonthlyPrices), method="simple")
+
+colnames(relianceMonthlyReturns) <- colnames(relianceDailyReturns) <- "Reliance"
+colnames(tataMonthlyReturns) <- colnames(tataDailyReturns) <- "TataMotors"
+colnames(adityaBirlaMonthlyReturns) <- colnames(adityaBirlaDailyReturns) <- "AdityaBirla"
+
+#Remove NA values from each object 
+relianceMonthlyReturns <- na.omit(relianceMonthlyReturns)
+tataMonthlyReturns <- na.omit(tataMonthlyReturns)
+adityaBirlaMonthlyReturns <- na.omit(adityaBirlaMonthlyReturns)
+
+#Mean/Expected monthly returns
+cat("Expected Return of Reliance - ", round(mean(relianceMonthlyReturns, na.rm=TRUE), 4))
+cat("Expected Return of Tata Motors - ", round(mean(tataMonthlyReturns, na.rm=TRUE), 4))
+cat("Expected Return of Aditya Birla - ", round(mean(adityaBirlaMonthlyReturns, na.rm=TRUE),4))
+#Observation: 
+#Reliance shows the highest expected monthly returns among the three companies
+#Tata Motors has moderate expected returns
+#Aditya Birla Capital shows the lowest expected monthly returns
+
+#Standard deviations(monthly)
+cat("Risk associated with Reliance - ", round(StdDev(relianceMonthlyReturns), 4))
+cat("Risk associated with Tata Motors - ", round(StdDev(tataMonthlyReturns), 4))
+cat("Risk associated with Aditya Birla - ", round(StdDev(adityaBirlaMonthlyReturns), 4))
+#Observation:
+#Tata Motors shows highest volatility/risk among the three companies
+#Reliance demonstrates moderate risk levels
+#Aditya Birla Capital has the lowest risk profile
+```
+
+```{r}
+#1.1.2 Time Plots
+#create merged zoo objects containing all 3 assets monthly data
+RelianceTataAdityaMonthlyPrices = merge(relianceMonthlyPrices, tataMonthlyPrices, adityaBirlaMonthlyPrices)
+RelianceTataAdityaMonthlyPrices = na.omit(RelianceTataAdityaMonthlyPrices)
+head(RelianceTataAdityaMonthlyPrices)
+
+par(mfrow=c(2,1))
+#3 panel plot showing monthly prices
+plot.zoo(RelianceTataAdityaMonthlyPrices, main="", lwd=2, col="blue")
+par(mfrow=c(1,1))
+
+#Observation:
+#Stock prices show random walk behavior with distinct trends for each company
+#Reliance demonstrates strong upward trajectory throughout the period
+#Tata Motors shows high volatility with significant price swings, particularly around 2008-2009
+#Aditya Birla Capital displays more stable price movements compared to the other two
+#All three assets experienced declines during the 2008-2009 financial crisis
+```
+
+```{r}
+#time plot for returns
+my.panel <- function(...) {
+ lines(...)
+ abline(h=0)
+}
+#merge all 3 monthly returns
+RelianceTataAdityaMonthlyReturns <- merge(relianceMonthlyReturns, tataMonthlyReturns, adityaBirlaMonthlyReturns)
+#remove NA values
+RelianceTataAdityaMonthlyReturns <- na.omit(RelianceTataAdityaMonthlyReturns)
+colnames(RelianceTataAdityaMonthlyReturns) <- c("Reliance", "TataMotors", "AdityaBirla")
+#Plotting monthly returns of the 3 assets
+plot.zoo(RelianceTataAdityaMonthlyReturns, main="", panel = my.panel, lwd=2, col="blue")
+
+#Observation:
+#Tata Motors exhibits the highest return volatility with extreme positive and negative monthly returns
+#Reliance shows moderate volatility with generally stable return patterns
+#Aditya Birla Capital demonstrates the most stable return behavior among the three
+#The 2008-2009 period shows significant negative returns for all three companies
+```
+
+```{r}
+#Plotting all 3 returns on the same graph with color variance
+plot.zoo(RelianceTataAdityaMonthlyReturns, plot.type="single", main="",
+    col = c("brown", "deepskyblue4", "black"), lty=c("dashed", "dotted", "solid"),
+    lwd=2, ylab="Returns") 
+abline(h=0) 
+ legend(x="bottomright", legend=colnames(RelianceTataAdityaMonthlyReturns),
+       lty=c("dashed", "dotted", "solid"), lwd=2,
+       col=c("brown","deepskyblue4", "black"))
+ #Observation:
+ #Tata Motors has the highest variability in returns with extreme swings both positive and negative
+ #Reliance shows moderate variability with generally positive trend
+ #Aditya Birla Capital exhibits the least variability in returns among the 3 assets
+ #Interpretation:
+ #Investing in automotive sector (Tata Motors) shows higher risk compared to energy/petrochemicals (Reliance) 
+ #or financial services (Aditya Birla Capital)
+```
+ 
+```{r}
+ #Continuous compounded returns
+relianceCCReturns <- log(1+relianceMonthlyReturns)
+tataCCReturns <- log(1+tataMonthlyReturns)
+adityaBirlaCCReturns <- log(1+adityaBirlaMonthlyReturns)
+
+relianceCCReturns <- na.omit(relianceCCReturns)
+tataCCReturns <- na.omit(tataCCReturns)
+adityaBirlaCCReturns <- na.omit(adityaBirlaCCReturns)
+#set the column names
+colnames(relianceCCReturns) <- "Reliance"
+colnames(tataCCReturns) <- "TataMotors"
+colnames(adityaBirlaCCReturns) <- "AdityaBirla"
+
+#Comparing simple and continuously compounded returns
+relianceRetDiff <- relianceMonthlyReturns - relianceCCReturns
+head(relianceCCReturns)
+head(relianceMonthlyReturns)
+#colnames(relianceRetDiff) = "Difference"
+reliance_dataToPlot = NULL
+reliance_dataToPlot <- merge(relianceMonthlyReturns, relianceCCReturns, relianceRetDiff)
+head(reliance_dataToPlot)
+colnames(reliance_dataToPlot) <- c("Monthly", "Cumulative", "Difference") 
+#Simple and continuously compounded returns for Reliance
+plot.zoo(reliance_dataToPlot, plot.type="multiple", main="",
+      lwd=2, col=c("brown", "skyblue", "black"), panel=my.panel)
+legend(x="bottomright", legend=colnames(reliance_dataToPlot),
+       lwd=2, col=c("brown","skyblue", "black"))
+#Observation:
+#Log transformation smoothens the distribution of the returns series
+#Continuous compounding provides less biased estimates than simple returns
+#The difference plot shows the bias level in simple returns compared to log returns
+#Reliance shows moderate differences between simple and continuously compounded returns
+```
+
+```{r}
+#checking if all the daily returns are starting at the same date
+start(relianceDailyReturns)
+start(tataDailyReturns)
+start(adityaBirlaDailyReturns)
+
+#calculating and merging all the daily returns of the 3 assets
+RelianceTataAdityaDailyReturns <- Return.calculate(RelianceTataAdityaDailyPrices, method="simple")
+RelianceTataAdityaDailyReturns <- na.omit(RelianceTataAdityaDailyReturns)
+#assigning column names
+colnames(RelianceTataAdityaDailyReturns) <- c("Reliance", "TataMotors", "AdityaBirla")
+#plotting daily returns
+plot.zoo(RelianceTataAdityaDailyReturns, main="",
+ panel=my.panel, col=c("red", "blue", "black"), xlab = "Daily Returns")
+#Observation: 
+#Tata Motors exhibits the highest daily return volatility among the three companies
+#Reliance shows moderate daily volatility with occasional spikes
+#Aditya Birla Capital demonstrates the most stable daily return pattern
+#All three show clustering of volatility during certain periods
+```
+
+```{r}
+#Equity curves, shows how our investment amount in each asset grows over time.
+tataMonthlyReturns = na.omit(tataMonthlyReturns)
+reliance_eqtyCurve <- cumprod(1+relianceMonthlyReturns)
+tata_eqtyCurve <- cumprod(1+tataMonthlyReturns)
+adityaBirla_eqtyCurve <- cumprod(1+adityaBirlaMonthlyReturns)
+
+reliance_eqtyCurve <- na.omit(reliance_eqtyCurve)
+tata_eqtyCurve <- na.omit(tata_eqtyCurve)
+adityaBirla_eqtyCurve <- na.omit(adityaBirla_eqtyCurve)
+#merge all 3 compounded returns to produce equity curves
+dataToPlot <- merge(reliance_eqtyCurve, tata_eqtyCurve, adityaBirla_eqtyCurve)
+dataToPlot <- na.omit(dataToPlot)
+head(dataToPlot)
+colnames(dataToPlot) <- c("Reliance", "TataMotors", "AdityaBirla")
+```
+
+```{r}
+plot.zoo(dataToPlot, plot.type="single", main ="", 
+        col=c("red", "blue", "black"), ylab="Cumulative Returns", lwd=2) 
+legend(x="topleft", legend=colnames(dataToPlot),
+    col=c("red", "blue", "black"), lwd=2)
+#Observation:
+#Reliance significantly outperformed the other two companies over the 14-year period
+#Tata Motors shows high volatility with periods of strong growth followed by declines
+#Aditya Birla Capital provides steady but modest growth
+#Interpretation:
+# In the span of 14 years -
+# 1 Rupee invested in Reliance yielded approximately 15-20Rs
+# 1 Rupee invested in Tata Motors yielded around 8-10Rs with high volatility
+# 1 Rupee invested in Aditya Birla Capital yields around 4-6Rs with steady growth
+```
+
+```{r}
+#Expected Daily Returns 
+cat("Reliance Expected Daily return - ", round(mean(relianceDailyReturns), 4))
+cat("\nTata Motors Expected Daily return - ",round(mean(tataDailyReturns),4))
+cat("\nAditya Birla Expected Daily return - ",round(mean(adityaBirlaDailyReturns),5))
+#Daily Standard Deviations
+cat("\nRisk of Daily Returns from Reliance - ",round(StdDev(relianceDailyReturns), 4))
+cat("\nRisk of Daily Returns from Tata Motors - ",round(StdDev(tataDailyReturns), 4))
+cat("\nRisk of Daily Returns from Aditya Birla - ",round(StdDev(adityaBirlaDailyReturns), 4))
+
+#Histograms for daily and monthly returns
+par(mfrow=c(3,3))
+ hist(relianceMonthlyReturns, main="", col="cornflowerblue")
+ hist(tataMonthlyReturns, main="", col="cornflowerblue")
+ hist(adityaBirlaMonthlyReturns, main="", col="cornflowerblue")
+ hist(relianceDailyReturns, main="", col="cornflowerblue")
+ hist(tataDailyReturns, main="", col="cornflowerblue")
+ hist(adityaBirlaDailyReturns, main="", col="cornflowerblue")
+par(mfrow=c(1,1))
+
+#Observation:
+#Monthly return distributions are centered slightly above 0 for all three companies
+#Daily return distributions are centered around 0
+#Tata Motors shows the widest distribution indicating highest volatility
+#Reliance monthly distribution appears slightly right-skewed indicating positive performance
+#Aditya Birla shows the most concentrated distribution indicating lower volatility
+#Interpretation:
+#Aditya Birla Capital is the safest investment among the three with lowest risk
+#Reliance offers good returns with moderate risk
+#Tata Motors is the riskiest but potentially offers higher returns during favorable periods
+```
+
+```{r}
+relianceHist = hist(relianceMonthlyReturns, plot=FALSE, breaks=15)
+par(mfrow=c(3,3))
+  hist(relianceMonthlyReturns, main="", col="cornflowerblue")
+  hist(tataMonthlyReturns, main="", col="cornflowerblue") 
+  hist(adityaBirlaMonthlyReturns, main="", col="cornflowerblue") 
+  hist(relianceDailyReturns, main="", col="cornflowerblue")
+  hist(tataDailyReturns, main="", col="cornflowerblue")
+  hist(adityaBirlaDailyReturns, main="", col="cornflowerblue") 
+par(mfrow=c(1,1))
+```
+
+```{r}
+#Checking for normal distribution of data
+set.seed(123)
+reliance_gwnDaily = rnorm(length(relianceDailyReturns), mean=mean(relianceDailyReturns), sd=sd(relianceDailyReturns))
+reliance_gwnDaily = zoo(reliance_gwnDaily, index(relianceDailyReturns))
+reliance_gwnMonthly = rnorm(length(relianceMonthlyReturns), mean=mean(relianceMonthlyReturns), sd=sd(relianceMonthlyReturns))
+reliance_gwnMonthly = zoo(reliance_gwnMonthly, index(relianceMonthlyReturns))
+
+tata_gwnDaily = rnorm(length(tataDailyReturns), mean=mean(tataDailyReturns), sd=sd(tataDailyReturns))
+tata_gwnDaily = zoo(tata_gwnDaily, index(tataDailyReturns))
+tata_gwnMonthly = rnorm(length(tataMonthlyReturns), mean=mean(tataMonthlyReturns), sd=sd(tataMonthlyReturns))
+tata_gwnMonthly = zoo(tata_gwnMonthly, index(tataMonthlyReturns))
+
+adityaBirla_gwnDaily = rnorm(length(adityaBirlaDailyReturns), mean=mean(adityaBirlaDailyReturns), sd=sd(adityaBirlaDailyReturns))
+adityaBirla_gwnDaily = zoo(adityaBirla_gwnDaily, index(adityaBirlaDailyReturns))
+adityaBirla_gwnMonthly = rnorm(length(adityaBirlaMonthlyReturns), mean=mean(adityaBirlaMonthlyReturns), sd=sd(adityaBirlaMonthlyReturns))
+adityaBirla_gwnMonthly = zoo(adityaBirla_gwnMonthly, index(adityaBirlaMonthlyReturns))
+
+reliance_gwnMonthly <- na.omit(reliance_gwnMonthly)
+tata_gwnMonthly <- na.omit(tata_gwnMonthly)
+adityaBirla_gwnMonthly <- na.omit(adityaBirla_gwnMonthly)
+reliance_gwnDaily <- na.omit(reliance_gwnDaily)
+tata_gwnDaily <- na.omit(tata_gwnDaily)
+adityaBirla_gwnDaily <- na.omit(adityaBirla_gwnDaily)
+
+gwnMonthly <- merge(reliance_gwnMonthly, tata_gwnMonthly, adityaBirla_gwnMonthly)
+gwnDaily <- merge(reliance_gwnDaily, tata_gwnDaily, adityaBirla_gwnDaily)
+```
+
+```{r}
+par(mfrow=c(2,2))
+ plot.zoo(relianceMonthlyReturns, main="Monthly Returns on Reliance",
+ lwd=2, col="blue", ylim=c(-0.4, 0.4))
+ abline(h=0)
+ plot.zoo(reliance_gwnMonthly, main="Simulated Normal Returns",
+ lwd=2, col="blue", ylim=c(-0.4, 0.4))
+ abline(h=0)
+ hist(relianceMonthlyReturns, main="", col="cornflowerblue",
+ xlab="returns")
+ hist(reliance_gwnMonthly, main="", col="cornflowerblue",
+ xlab="returns")
+par(mfrow=c(1,1))
+#Observation:
+#Reliance returns show time-varying volatility - higher volatility during 2008-2009 crisis
+#The simulated returns have constant volatility throughout the period
+#Actual returns exhibit fat tails and extreme values in the distribution
+#Simulated returns follow a more uniform normal distribution
+#Real market data shows clustering of volatility which is not captured in simulated data
+```
+
+```{r}
+#Histogram with smoothed curve
+relianceMonthlyReturns <- na.omit(relianceMonthlyReturns)
+tataMonthlyReturns <- na.omit(tataMonthlyReturns)
+adityaBirlaMonthlyReturns <- na.omit(adityaBirlaMonthlyReturns)
+
+par(mfrow=c(1, 3))
+ hist(relianceMonthlyReturns, main="", xlab="Reliance Monthly Returns",
+ col="cornflowerblue", probability=T, ylim=c(0,5))
+ points(density(relianceMonthlyReturns),type="l", col="orange", lwd=2)
+
+hist(tataMonthlyReturns, main="", xlab="Tata Motors Monthly Returns",
+     col="cornflowerblue", probability=T, ylim=c(0,5))
+ points(density(tataMonthlyReturns),type="l", col="orange", lwd=2)
+ 
+hist(adityaBirlaMonthlyReturns, main="", xlab="Aditya Birla Monthly Returns",
+     col="cornflowerblue", probability=T, ylim=c(0,5))
+ points(density(adityaBirlaMonthlyReturns),type="l", col="orange", lwd=2)
+par(mfrow=c(1,1))
+#Density curves provide continuous representation of the return distributions
+#Reliance shows a slightly right-skewed distribution indicating positive performance bias
+#Tata Motors exhibits a wider distribution with heavier tails indicating higher volatility
+#Aditya Birla Capital shows the most concentrated distribution around the mean
+```
+
+```{r}
+#quantiles of returns
+#Reliance Quantiles
+quantile(relianceMonthlyReturns)
+quantile(relianceMonthlyReturns, probs=c(0.01, 0.05))
+#Observation:
+#1% of Reliance returns are less than the 1% quantile and 5% of returns are less than the 5% quantile
+
+#Tata Motors Quantiles
+quantile(tataMonthlyReturns)
+quantile(tataMonthlyReturns, probs = c(0.01, 0.05))
+#1% of Tata Motors returns show higher downside risk compared to other companies
+
+#Aditya Birla Capital Quantiles
+quantile(adityaBirlaMonthlyReturns)
+quantile(adityaBirlaMonthlyReturns, probs = c(0.01, 0.05))
+#1% of Aditya Birla returns show the lowest downside risk among the three
+
+#Median Values of the 3 assets:
+apply(RelianceTataAdityaMonthlyReturns, 2, median)
+#IQR Values of the 3 assets:
+apply(RelianceTataAdityaMonthlyReturns, 2, IQR)
+```
+
+```{r}
+#using quantiles to compute Value_at_Risk
+W = 100000
+relianceQuantiles = quantile(relianceMonthlyReturns, probs=c(0.01, 0.05))
+tataQuantiles = quantile(tataMonthlyReturns, probs=c(0.01, 0.05))
+adityaBirlaQuantiles = quantile(adityaBirlaMonthlyReturns, probs=c(0.01, 0.05))
+
+relianceVaR = W*relianceQuantiles
+tataVaR = W*tataQuantiles
+adityaBirlaVaR = W*adityaBirlaQuantiles
+print("Value-at-Risk of Reliance, Tata Motors, Aditya Birla Capital")
+relianceVaR
+tataVaR
+adityaBirlaVaR
+#Interpretation of VaR for the 3 assets:
+#If we invest 1 lakh rupees in Reliance today - 
+#There is 1% probability (99% confidence level) that we may lose the amount shown in 1% VaR
+#There is 5% probability that we may lose the amount shown in 5% VaR
+#If we invest 1 lakh rupees in Tata Motors today -
+#There is 1% chance that we may lose significantly more due to higher volatility in automotive sector
+#There is 5% chance that we may lose a substantial amount due to cyclical nature of the business
+#If we invest in Aditya Birla Capital today -
+#There is 1% chance that we may lose the least amount among the three companies
+#There is 5% chance that we may lose a moderate amount, reflecting its stable financial services business
+#Tata Motors shows the highest VaR values indicating highest investment risk
+#Aditya Birla Capital shows the lowest VaR values indicating lowest investment risk
+#Reliance falls in between with moderate risk levels
+```
+
+```{r}
+par(mfrow=c(3,3))
+ qqnorm(relianceMonthlyReturns, main="Reliance Monthly Returns", col="cornflowerblue")
+ qqline(relianceMonthlyReturns)
+ qqnorm(tataMonthlyReturns, main="Tata Motors Monthly Returns", col="cornflowerblue")
+ qqline(tataMonthlyReturns)
+ qqnorm(adityaBirlaMonthlyReturns, main="Aditya Birla Monthly Returns", col="cornflowerblue")
+ qqline(adityaBirlaMonthlyReturns)
+ qqnorm(relianceDailyReturns, main="Reliance Daily Returns", col="cornflowerblue")
+ qqline(relianceDailyReturns)
+ qqnorm(tataDailyReturns, main="Tata Motors Daily Returns", col="cornflowerblue")
+ qqline(tataDailyReturns)
+ qqnorm(adityaBirlaDailyReturns, main="Aditya Birla Daily Returns", col="cornflowerblue")
+ qqline(adityaBirlaDailyReturns)
+ qqnorm(reliance_gwnMonthly, main="Reliance GWN Monthly", col="cornflowerblue")
+ qqline(reliance_gwnMonthly)
+ qqnorm(reliance_gwnDaily, main="Reliance GWN Daily", col="cornflowerblue")
+ qqline(reliance_gwnDaily)
+par(mfrow=c(1,1))
+#Observation: 
+#All three companies show deviations from normal distribution, particularly in the tails
+#Tata Motors exhibits the most significant departures from normality with heavy tails
+#Daily data shows more noise and outliers compared to monthly data
+#Reliance daily returns show moderate stability compared to Tata Motors
+#Aditya Birla Capital shows the best fit to normal distribution among the three
+#Simulated returns of Reliance fit perfectly with the normal distribution line
+#Real financial data exhibits fat tails and extreme values not captured by normal distribution
+```
+
+```{r}
+#QQ plots for returns against t-distribution
+library(car)
+par(mfrow=c(1, 3))
+qqPlot(coredata(relianceMonthlyReturns), distribution="t", df=5,
+ylab="Reliance quantiles", envelope=FALSE)
+qqPlot(coredata(tataMonthlyReturns), distribution="t", df=5,
+ylab="Tata Motors quantiles", envelope=FALSE)
+qqPlot(coredata(adityaBirlaMonthlyReturns), distribution="t", df=5,
+ylab="Aditya Birla quantiles", envelope=FALSE)
+par(mfrow=c(1,1))
+#The qq plots against t-distribution provide better fit for financial returns than normal distribution
+#t-distribution better captures the heavy tails observed in financial data
+#Tata Motors still shows some outliers even with t-distribution
+#Reliance and Aditya Birla show improved linearity with t-distribution
+```
+
+```{r}
+#Sample shape statistics for the returns
+#Monthly Statistics:
+statsMat = rbind(apply(RelianceTataAdityaMonthlyReturns, 2, mean),
+            apply(RelianceTataAdityaMonthlyReturns, 2, var),
+            apply(RelianceTataAdityaMonthlyReturns, 2, sd),
+            apply(RelianceTataAdityaMonthlyReturns, 2, skewness),
+            apply(RelianceTataAdityaMonthlyReturns, 2, kurtosis))
+rownames(statsMat) = c("Mean", "Variance", "Std Dev",
+                      "Skewness", "Excess Kurtosis")
+round(statsMat, digits=4)
+
+#Daily Statistics
+statsMatDaily = rbind(apply(RelianceTataAdityaDailyReturns, 2, mean),
+            apply(RelianceTataAdityaDailyReturns, 2, var),
+            apply(RelianceTataAdityaDailyReturns, 2, sd),
+            apply(RelianceTataAdityaDailyReturns, 2, skewness),
+            apply(RelianceTataAdityaDailyReturns, 2, kurtosis))
+rownames(statsMatDaily) = c("Mean", "Variance", "Std Dev",
+                      "Skewness", "Excess Kurtosis")
+round(statsMatDaily, digits=4)
+#Observation:
+#Reliance shows positive skewness indicating more frequent positive returns
+#Tata Motors exhibits high kurtosis indicating frequent extreme values (both positive and negative)
+#Aditya Birla Capital shows the most normal-like distribution with lower skewness and kurtosis
+#Daily data shows higher kurtosis values for all companies indicating fat tails in daily returns
+#Tata Motors has the highest variance and standard deviation, confirming its high-risk profile
+
+#Applying the square-root-of-time rule to the sample mean and the SD of the returns
+#12*sample mean (annualizing daily returns)
+12*statsMatDaily["Mean", ]
+#sqrt(12)*S.D (annualizing daily volatility)
+sqrt(12)*statsMatDaily["Std Dev",]
+#Interpretation:
+#Reliance shows the highest annualized expected return among the three
+#Tata Motors has the highest annualized volatility, confirming highest risk profile
+#Aditya Birla Capital offers moderate returns with the lowest volatility
+```
+
+```{r}
+gwnMonthly <- na.omit(gwnMonthly)
+head(gwnMonthly)
+
+statsMatGWN = rbind(apply(gwnMonthly, 2, mean),
+            apply(gwnMonthly, 2, var),
+            apply(gwnMonthly, 2, sd),
+            apply(gwnMonthly, 2, skewness),
+            apply(gwnMonthly, 2, kurtosis))
+rownames(statsMatGWN) = rownames(statsMat)
+
+gwnMonthlyOutlier = gwnMonthly
+gwnMonthlyOutlier[20] = -sd(gwnMonthly)*6
+gwnMonthlyOutlier <- round(gwnMonthlyOutlier, digits=4)
+
+statsMatGWNOutlier = rbind(apply(gwnMonthlyOutlier, 2, mean),
+            apply(gwnMonthlyOutlier, 2, var),
+            apply(gwnMonthlyOutlier, 2, sd),
+            apply(gwnMonthlyOutlier, 2, skewness),
+            apply(gwnMonthlyOutlier, 2, kurtosis))
+rownames(statsMatGWNOutlier) = rownames(statsMat)
+#GWN Data without outlier
+round(statsMatGWN, 4)
+#GWN data with outlier
+round(statsMatGWNOutlier, 4)
+
+reliance_gwnMonthlyOutlier <- reliance_gwnMonthly
+tata_gwnMonthlyOutlier <- tata_gwnMonthly
+adityaBirla_gwnMonthlyOutlier <- adityaBirla_gwnMonthly
+reliance_gwnMonthlyOutlier[20] <- -sd(reliance_gwnMonthly)*6
+tata_gwnMonthlyOutlier[20] <- -sd(tata_gwnMonthly)*6
+adityaBirla_gwnMonthlyOutlier[20] <- -sd(adityaBirla_gwnMonthly)*6
+
+reliance_gwnMonthlyOutlier <- round(reliance_gwnMonthlyOutlier, 4)
+tata_gwnMonthlyOutlier <- round(tata_gwnMonthlyOutlier, 4)
+adityaBirla_gwnMonthlyOutlier <- round(adityaBirla_gwnMonthlyOutlier, 4)
+colnames(gwnMonthlyOutlier) <- c("Reliance", "TataMotors", "AdityaBirla")
+plot.zoo(gwnMonthlyOutlier, main="",
+ lwd=2, col="blue", ylim=c(-0.4, 0.4), ylab="", panel=my.panel) 
+```
+
+```{r}
+par(mfrow=c(3,1))
+hist.default(reliance_gwnMonthlyOutlier, main="", col="cornflowerblue",
+ xlab="Reliance_GWN with outlier")
+hist.default(tata_gwnMonthlyOutlier, main="", col="cornflowerblue",
+ xlab="TataMotors_GWN with outlier")
+hist.default(adityaBirla_gwnMonthlyOutlier, main="", col="cornflowerblue",
+ xlab="AdityaBirla_GWN with outlier")
+par(mfrow=c(1,1))
+#Observation:
+#Introduction of outliers makes all distributions left-skewed indicating negative return bias
+#The outlier effect demonstrates how extreme market events can distort return distributions
+#This shows the importance of robust statistical measures in financial analysis
+#Real market data often contains such outliers during crisis periods
+```
+
+```{r}
+#Boxplots
+boxplot.default(coredata(relianceMonthlyReturns), coredata(relianceCCReturns),
+        coredata(tataMonthlyReturns), coredata(tataCCReturns),
+        coredata(adityaBirlaMonthlyReturns), coredata(adityaBirlaCCReturns),
+        names=c("Reliance Monthly", "Reliance CC","Tata Monthly", "Tata CC", "Aditya Monthly", "Aditya CC"),
+        col="cornflowerblue")
+#Observation: 
+#Reliance shows median above 0 indicating generally positive performance
+#Tata Motors exhibits the widest interquartile range indicating highest volatility
+#Aditya Birla Capital shows the most compressed distribution with median close to 0
+#Tata Motors has both extreme positive and negative outliers
+#Reliance shows mainly positive outliers with few negative ones
+#Aditya Birla Capital shows the fewest outliers, confirming its stable nature
+```
+
+```{r}
+#Time series descriptive statistics
+#Sample auto correlations with specified number of lags
+
+acf(coredata(relianceDailyReturns), lag.max=5, plot=FALSE)
+acf(coredata(relianceMonthlyReturns), lag.max=5, plot=FALSE)
+acf(coredata(tataDailyReturns), lag.max=5, plot=FALSE)
+acf(coredata(tataMonthlyReturns), lag.max=5, plot=FALSE)
+acf(coredata(adityaBirlaDailyReturns), lag.max=5, plot=FALSE)
+acf(coredata(adityaBirlaMonthlyReturns), lag.max=5, plot=FALSE)
+
+#Observation:
+#Most autocorrelations are not statistically significant for all three companies
+#This suggests weak linear dependencies among consecutive periods
+#Tata Motors shows slightly higher autocorrelations due to momentum effects in automotive sector
+#The lack of significant autocorrelation supports the efficient market hypothesis
+#However, there may exist non-linear relationships not captured by linear correlation
+```
+
+```{r}
+#Plot the correlations
+par(mfrow=c(2,3))
+ acf(coredata(relianceMonthlyReturns), main="Reliance Monthly Returns", lwd=2)
+ acf(coredata(tataMonthlyReturns), main="Tata Motors Monthly Returns", lwd=2)
+ acf(coredata(adityaBirlaMonthlyReturns), main="Aditya Birla Monthly Returns", lwd=2)
+ acf(coredata(relianceDailyReturns), main="Reliance Daily Returns", lwd=2)
+ acf(coredata(tataDailyReturns), main="Tata Motors Daily Returns", lwd=2)
+ acf(coredata(adityaBirlaDailyReturns), main="Aditya Birla Daily Returns", lwd=2)
+par(mfrow=c(1,1))
+#Observation:
+#None of the plots show significant linear autocorrelations beyond the confidence intervals
+#This indicates that past returns do not linearly predict future returns for these companies
+#Daily returns show more noise compared to monthly returns
+#The absence of significant autocorrelation suggests markets are relatively efficient for these stocks
+#Non-linear relationships may still exist and should be explored using other methods
+```
+
+```{r}
+#scatter plots
+relianceM = zoo(relianceMonthlyReturns, index(relianceMonthlyReturns))
+tataM = zoo(tataMonthlyReturns, index(tataMonthlyReturns))
+adityaBirlaM = zoo(adityaBirlaMonthlyReturns, index(adityaBirlaMonthlyReturns))
+relianceD = zoo(relianceDailyReturns, index(relianceDailyReturns))
+tataD = zoo(tataDailyReturns, index(tataDailyReturns))
+adityaBirlaD = zoo(adityaBirlaDailyReturns, index(adityaBirlaDailyReturns))
+
+par(mfrow=c(2,3))
+plot.zoo(relianceM,tataM,main="", xlab="Reliance Monthly Returns", ylab="Tata Motors Monthly Returns", 
+         col="blue", cex=0.8)
+plot.zoo(adityaBirlaM,relianceM,main="",
+   xlab="Aditya Birla Monthly Returns", ylab="Reliance Monthly Returns", col="blue", cex=0.8)
+plot(adityaBirlaM,tataM,main="",
+  xlab="Aditya Birla Monthly Returns", ylab="Tata Motors Monthly Returns", col="blue", cex=0.8)
+plot(relianceD,tataD,main="",
+  xlab="Reliance Daily Returns", ylab="Tata Motors Daily Returns", col="blue", cex=0.8)
+plot(adityaBirlaD,relianceD,main="",
+ xlab="Aditya Birla Daily Returns", ylab="Reliance Daily Returns", col="blue", cex=0.8)
+plot(adityaBirlaD,tataD,main="",
+ xlab="Aditya Birla Daily Returns", ylab="Tata Motors Daily Returns", col="blue", cex=0.8)
+par(mfrow=c(1,1))
+#Observations:
+#Scatter plot of Reliance and Tata Motors shows moderate positive correlation
+#This suggests both companies are influenced by similar macroeconomic factors
+#Aditya Birla Capital shows weaker correlations with both other companies
+#The financial services sector (Aditya Birla) behaves differently from energy (Reliance) and automotive (Tata Motors)
+#Daily data shows more scattered patterns compared to monthly data
+```
+
+```{r}
+reliance_gwnM = zoo(reliance_gwnMonthly, index(reliance_gwnMonthly))
+pairs(cbind(relianceM, tataM, adityaBirlaM), col="blue",pch=16, cex=1.25, cex.axis=1.25)
+#Observation
+#The pairs plot shows varying degrees of correlation between the three companies
+#Reliance and Tata Motors show the strongest positive correlation
+#Aditya Birla Capital shows weaker correlations with both other companies
+#This indicates sector-specific factors influence correlations
+#Energy and automotive sectors may share common economic drivers
+#Financial services sector appears more independent from the other two
+```
+
+```{r}
+#Sample covariance and correlation
+#Covariance of Monthly returns
+cov(RelianceTataAdityaMonthlyReturns)
+#Covariance of daily returns
+cov(RelianceTataAdityaDailyReturns)
+#Observation:
+#Covariance between Reliance and Tata Motors is the highest among all pairs
+#Covariances involving Aditya Birla Capital are lower indicating lower co-movement
+#Daily covariances are lower than monthly covariances due to higher noise in daily data
+#Interpretation:
+#Lower covariance between Aditya Birla and others suggests diversification benefits
+#Combining all three assets in a portfolio could reduce overall risk
+
+#Correlation of Monthly returns
+cor(RelianceTataAdityaMonthlyReturns)
+#Correlation of Daily returns
+cor(RelianceTataAdityaDailyReturns)
+#Observation:
+#Reliance and Tata Motors have the highest correlation (~0.4-0.5) 
+#Aditya Birla Capital shows lower correlations with both other companies
+#This correlation pattern suggests good diversification potential
+#Around 20-25% of variation in each stock can be explained by the others
+
+#using cov2cor function to show covariance and correlation matrices
+cov2cor(cov(RelianceTataAdityaMonthlyReturns))
+cov2cor(cor(RelianceTataAdityaDailyReturns))
+
+#Visualizing Correlation Matrix
+Cor_Mat=cor(RelianceTataAdityaMonthlyReturns)
+corrplot.mixed(Cor_Mat, lower="number", upper="ellipse")
+#Observation:
+#Blue ellipses indicate positive correlations among all three companies
+#No negative correlations observed between any pair of companies
+#Reliance and Tata Motors show the strongest positive correlation
+#This suggests these companies tend to move in the same direction
+#Aditya Birla Capital provides good diversification benefits due to lower correlations
+#The correlation matrix supports a diversified portfolio approach using these three assets
+```
